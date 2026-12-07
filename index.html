@@ -1,0 +1,2367 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+    <meta name="theme-color" content="#eb9ab8">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <title>Block Blast Ultimate Combo & AI</title>
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+            -webkit-user-select: none;
+            -webkit-touch-callout: none;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        html, body {
+            position: fixed;
+            inset: 0;
+            width: 100%;
+            height: 100%;
+            overflow: hidden;
+            background: #eb9ab8;
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif;
+            touch-action: none;
+        }
+
+        #game-canvas {
+            position: absolute;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            display: block;
+            touch-action: none;
+        }
+
+        /* Уведомление сверху */
+        #theme-toast {
+            position: fixed;
+            top: 12px;
+            left: 50%;
+            transform: translateX(-50%) translateY(-80px);
+            background: rgba(18, 10, 28, 0.9);
+            color: #ffffff;
+            padding: 8px 20px;
+            border-radius: 30px;
+            border: 1.5px solid rgba(255, 255, 255, 0.25);
+            font-size: 13px;
+            font-weight: 800;
+            letter-spacing: 0.4px;
+            z-index: 40;
+            pointer-events: none;
+            transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+            box-shadow: 0 6px 20px rgba(0,0,0,0.4);
+            white-space: nowrap;
+        }
+
+        #theme-toast.show {
+            transform: translateX(-50%) translateY(0);
+        }
+
+        /* Модальное окно настроек и 50 фонов */
+        #modal-overlay {
+            position: fixed;
+            inset: 0;
+            background: rgba(20, 8, 22, 0.82);
+            backdrop-filter: blur(10px);
+            -webkit-backdrop-filter: blur(10px);
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            z-index: 50;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.25s ease;
+            padding: 14px;
+        }
+
+        #modal-overlay.active {
+            opacity: 1;
+            pointer-events: auto;
+        }
+
+        .modal-card {
+            width: 100%;
+            max-width: 380px;
+            max-height: 90vh;
+            overflow-y: auto;
+            background: linear-gradient(180deg, #fff5f8 0%, #f8bbd0 100%);
+            border: 4px solid #ffffff;
+            border-radius: 28px;
+            padding: 20px 18px;
+            text-align: center;
+            box-shadow: 0 24px 60px rgba(0, 0, 0, 0.6);
+            transform: scale(0.88);
+            transition: transform 0.28s cubic-bezier(0.34, 1.56, 0.64, 1);
+        }
+
+        #modal-overlay.active .modal-card {
+            transform: scale(1);
+        }
+
+        .modal-title {
+            color: #ad1457;
+            font-size: 25px;
+            font-weight: 900;
+            margin-bottom: 2px;
+            text-transform: uppercase;
+        }
+
+        .modal-sub {
+            color: #6a1b4d;
+            font-size: 13px;
+            font-weight: 700;
+            margin-bottom: 8px;
+            opacity: 0.85;
+        }
+
+        .modal-score {
+            color: #d81b60;
+            font-size: 38px;
+            font-weight: 900;
+            margin: 0 0 12px 0;
+            text-shadow: 0 2px 0 #ffffff;
+        }
+
+        .section-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin: 6px 0 8px 0;
+        }
+
+        .section-label {
+            color: #880e4f;
+            font-size: 12px;
+            font-weight: 900;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+
+        .random-theme-btn {
+            background: linear-gradient(135deg, #ab47bc, #7b1fa2);
+            color: #fff;
+            border: none;
+            border-radius: 14px;
+            padding: 5px 12px;
+            font-size: 11px;
+            font-weight: 800;
+            cursor: pointer;
+            box-shadow: 0 2px 8px rgba(123, 31, 162, 0.35);
+        }
+
+        /* Сетка на 50 тем */
+        .theme-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 7px;
+            max-height: 210px;
+            overflow-y: auto;
+            padding: 5px;
+            margin-bottom: 14px;
+            background: rgba(255, 255, 255, 0.5);
+            border-radius: 16px;
+            touch-action: pan-y;
+        }
+
+        .theme-chip {
+            border: 2px solid rgba(255, 255, 255, 0.85);
+            border-radius: 10px;
+            padding: 8px 4px;
+            font-size: 10.5px;
+            font-weight: 800;
+            color: #ffffff;
+            text-shadow: 0 1px 3px rgba(0, 0, 0, 0.8);
+            cursor: pointer;
+            box-shadow: 0 2px 6px rgba(0,0,0,0.18);
+            transition: transform 0.12s;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+
+        .theme-chip.selected {
+            border-color: #ffd600;
+            box-shadow: 0 0 0 2.5px #ad1457;
+            transform: scale(1.03);
+        }
+
+        .btn-col {
+            display: flex;
+            flex-direction: column;
+            gap: 8px;
+        }
+
+        .action-btn {
+            background: linear-gradient(180deg, #ec407a 0%, #c2185b 100%);
+            color: #ffffff;
+            border: none;
+            border-radius: 50px;
+            padding: 12px 20px;
+            font-size: 15px;
+            font-weight: 900;
+            cursor: pointer;
+            box-shadow: 0 4px 12px rgba(194, 24, 91, 0.35);
+        }
+
+        .action-btn.ai-btn {
+            background: linear-gradient(180deg, #00e676 0%, #00bfa5 100%);
+            color: #00332c;
+            box-shadow: 0 4px 14px rgba(0, 191, 165, 0.4);
+        }
+
+        .action-btn.alt {
+            background: linear-gradient(180deg, #5c6bc0 0%, #3949ab 100%);
+            box-shadow: 0 4px 10px rgba(57, 73, 171, 0.3);
+            font-size: 13.5px;
+            padding: 10px 16px;
+        }
+
+        .action-btn.danger {
+            background: linear-gradient(180deg, #ef5350 0%, #c62828 100%);
+            box-shadow: 0 4px 10px rgba(198, 40, 40, 0.3);
+            font-size: 13px;
+            padding: 9px 16px;
+        }
+
+        .action-btn:active {
+            transform: scale(0.96);
+        }
+    </style>
+</head>
+<body>
+
+<div id="theme-toast">Тема: 1. Sakura Pink</div>
+<canvas id="game-canvas"></canvas>
+
+<div id="modal-overlay">
+    <div class="modal-card">
+        <div class="modal-title" id="modal-title">Меню и 50 Фонов</div>
+        <div class="modal-sub" id="modal-sub">Выберите любую из 50 тем оформления</div>
+        <div class="modal-score" id="modal-score">0</div>
+
+        <div class="section-header">
+            <span class="section-label">Коллекция (50 фонов):</span>
+            <button class="random-theme-btn" id="btn-random-theme">🎲 Случайный фон</button>
+        </div>
+        <div class="theme-grid" id="theme-grid"></div>
+
+        <div class="btn-col">
+            <button class="action-btn ai-btn" id="btn-modal-ai">🤖 Запустить AI-Бота: ВЫКЛ</button>
+            <button class="action-btn" id="btn-restart">Новая игра</button>
+            <button class="action-btn alt" id="btn-auto-theme">Авто-смена фона (1000 очк.): ВЫКЛ</button>
+            <button class="action-btn alt" id="btn-sound">Звук: ВКЛ 🔊</button>
+            <button class="action-btn alt" id="btn-sensitivity">Отклик пальца: ЛЕГКИЙ (1.35x)</button>
+            <button class="action-btn danger" id="btn-reset-best">Сбросить рекорд до 0</button>
+            <button class="action-btn alt" id="btn-resume">Продолжить игру</button>
+        </div>
+    </div>
+</div>
+
+<script>
+/**
+ * 1. ЗВУКОВОЙ СИНТЕЗАТОР (С восходящими аккордами для Серий Комбо)
+ */
+class SoundFX {
+    constructor() {
+        this.ctx = null;
+        this.enabled = true;
+    }
+
+    init() {
+        if (!this.ctx) {
+            const AudioCtx = window.AudioContext || window.webkitAudioContext;
+            if (AudioCtx) this.ctx = new AudioCtx();
+        }
+        if (this.ctx && this.ctx.state === 'suspended') {
+            this.ctx.resume();
+        }
+    }
+
+    play(freq, type, duration, vol = 0.14, slide = null, delay = 0) {
+        if (!this.enabled || !this.ctx) return;
+        const t = this.ctx.currentTime + delay;
+        const osc = this.ctx.createOscillator();
+        const g = this.ctx.createGain();
+        osc.type = type;
+        osc.frequency.setValueAtTime(freq, t);
+        if (slide) osc.frequency.exponentialRampToValueAtTime(slide, t + duration);
+
+        g.gain.setValueAtTime(0.001, t);
+        g.gain.linearRampToValueAtTime(vol, t + 0.01);
+        g.gain.exponentialRampToValueAtTime(0.001, t + duration);
+
+        osc.connect(g);
+        g.connect(this.ctx.destination);
+        osc.start(t);
+        osc.stop(t + duration);
+    }
+
+    pickup() { this.init(); this.play(410, 'sine', 0.05, 0.1, 590); }
+    place() { this.init(); this.play(220, 'triangle', 0.08, 0.2, 115); }
+    invalid() { this.init(); this.play(185, 'sine', 0.1, 0.09, 130); }
+
+    clear(lines, streak) {
+        this.init();
+        const scale = [523.25, 587.33, 659.25, 783.99, 880, 1046.5, 1174.66, 1318.5, 1567.98];
+        const shift = Math.min(streak - 1, 5);
+        const count = Math.min(3 + lines * 2, 8);
+        for (let i = 0; i < count; i++) {
+            const f = scale[(i + shift) % scale.length] * (1 + Math.floor((i + shift) / scale.length) * 0.25);
+            this.play(f, 'triangle', 0.28, 0.16, null, i * 0.042);
+            this.play(f * 1.5, 'sine', 0.2, 0.06, null, i * 0.042);
+        }
+        // Победный аккорд при высоком комбо
+        if (streak >= 3 || lines >= 2) {
+            [523.25, 659.25, 783.99, 1046.5].forEach(n => {
+                this.play(n * (1 + Math.min(streak, 8) * 0.05), 'triangle', 0.45, 0.08, null, 0.18);
+            });
+        }
+    }
+
+    gameOver() {
+        this.init();
+        [440, 392, 349.2, 293.6].forEach((f, i) => this.play(f, 'sawtooth', 0.32, 0.08, f * 0.95, i * 0.14));
+    }
+}
+
+/**
+ * 2. ГЕНЕРАТОР ПАЛИТР И 50 ТЕМ ОФОРМЛЕНИЯ
+ */
+function hexToRgb(hex) {
+    const n = parseInt(hex.replace('#', ''), 16);
+    return { r: (n >> 16) & 255, g: (n >> 8) & 255, b: n & 255 };
+}
+
+function rgbToHex(r, g, b) {
+    const clamp = (v) => Math.max(0, Math.min(255, Math.round(v)));
+    return '#' + [clamp(r), clamp(g), clamp(b)].map(x => x.toString(16).padStart(2, '0')).join('');
+}
+
+function adjustColor(hex, amt) {
+    const { r, g, b } = hexToRgb(hex);
+    return rgbToHex(r + amt, g + amt, b + amt);
+}
+
+function autoShade(mainHex) {
+    return {
+        main: mainHex,
+        top: adjustColor(mainHex, 54),
+        left: adjustColor(mainHex, 28),
+        right: adjustColor(mainHex, -32),
+        bottom: adjustColor(mainHex, -58)
+    };
+}
+
+function buildTheme(name, bgTop, bgBottom, boardBg, diamond, ledMid, mosaic, blockHexList) {
+    return {
+        name,
+        bgTop,
+        bgBottom,
+        boardBg,
+        gridDark: adjustColor(boardBg, -18),
+        gridLight: adjustColor(boardBg, 16),
+        frameOuter: adjustColor(bgTop, -18),
+        frameInner: adjustColor(boardBg, -26),
+        diamond,
+        ledCore: '#ffffff',
+        ledMid,
+        ledOuter: 'rgba(255,255,255,0)',
+        mosaic,
+        shades: blockHexList.map(autoShade)
+    };
+}
+
+const THEMES = [
+    // 1. Оригинальная розовая тема со скриншота
+    {
+        name: '1. Sakura Pink',
+        bgTop: '#f0a3c0',
+        bgBottom: '#e58eae',
+        boardBg: '#8d6676',
+        gridDark: '#7a5464',
+        gridLight: '#9c7586',
+        frameOuter: '#d79eb3',
+        frameInner: '#785060',
+        diamond: '#55a4e8',
+        ledCore: '#c8ff8c',
+        ledMid: '#8aff47',
+        ledOuter: 'rgba(138, 255, 71, 0)',
+        mosaic: true,
+        shades: [
+            { main: '#d4195b', top: '#eb4b83', left: '#e0316f', right: '#ab1147', bottom: '#870a36' },
+            { main: '#e83875', top: '#ff6e9f', left: '#f25289', right: '#bf2259', bottom: '#991543' },
+            { main: '#f05d90', top: '#ff8fb6', left: '#f774a2', right: '#c93c6d', bottom: '#a32853' },
+            { main: '#f57aa8', top: '#ffadd0', left: '#fa93bc', right: '#cf5583', bottom: '#ab3b65' }
+        ]
+    },
+    buildTheme('2. Royal Blue', '#4b6cb7', '#2c4170', '#1e2b4f', '#29b6f6', '#ffd600', false, ['#ff3b5c', '#ff922b', '#fcc419', '#2ecc71', '#339af0', '#a838c7']),
+    buildTheme('3. Mint Tiffany', '#8de0c8', '#68bfa6', '#467568', '#ff70a6', '#ffea00', true, ['#099268', '#12b886', '#20c997', '#38d9a9']),
+    buildTheme('4. Lavender Dream', '#c1ace8', '#9c82cc', '#5a4675', '#4dd0e1', '#00e5ff', true, ['#7b1fa2', '#8e24aa', '#ab47bc', '#ba68c8']),
+    buildTheme('5. Peach Sunset', '#f7b28d', '#e08963', '#825244', '#4fc3f7', '#76ff03', true, ['#d84315', '#f4511e', '#ff7043', '#ff8a65']),
+    buildTheme('6. Cyber Neon', '#1d2047', '#0e1026', '#0c0e21', '#f50057', '#00e5ff', false, ['#00e5ff', '#ff1744', '#00e676', '#ffea00', '#d500f9']),
+    buildTheme('7. Ocean Lagoon', '#88cef5', '#5aa7d4', '#426a82', '#ffb74d', '#00e5ff', true, ['#0277bd', '#0288d1', '#039be5', '#29b6f6']),
+    buildTheme('8. Matcha Forest', '#aedb9f', '#87b878', '#54704b', '#ff8a65', '#ffd600', true, ['#2e7d32', '#388e3c', '#43a047', '#66bb6a']),
+    buildTheme('9. Caramel Gold', '#f0cb85', '#cfa459', '#755e3a', '#29b6f6', '#ffee58', true, ['#e65100', '#ef6c00', '#f57c00', '#ffa726']),
+    buildTheme('10. Berry Smoothie', '#d47495', '#ad4e6e', '#5e2c3e', '#4fc3f7', '#aeea00', true, ['#880e4f', '#ad1457', '#d81b60', '#ec407a']),
+    buildTheme('11. Arctic Ice', '#c2e0f5', '#96bad4', '#556b7a', '#7e57c2', '#40c4ff', true, ['#00838f', '#0097a7', '#00acc1', '#26c6da']),
+    buildTheme('12. Retro Arcade', '#382259', '#1e1033', '#160c24', '#00e676', '#ff9100', false, ['#ff2a6d', '#05d5fa', '#f9c80e', '#ff6b35', '#7b2cbf']),
+    buildTheme('13. Ruby Velvet', '#ad3143', '#7d1b29', '#47111a', '#ffd54f', '#ff5252', true, ['#b71c1c', '#c62828', '#d32f2f', '#e53935']),
+    buildTheme('14. Emerald Palace', '#225e4c', '#123b2f', '#0d2920', '#ffd740', '#69f0ae', true, ['#00695c', '#00796b', '#00897b', '#26a69a']),
+    buildTheme('15. Amethyst Night', '#3d2259', '#211033', '#190c24', '#00e5ff', '#ea80fc', true, ['#6a1b9a', '#7b1fa2', '#8e24aa', '#ab47bc']),
+    buildTheme('16. Coffee Latte', '#d4b8a0', '#b09178', '#695545', '#4fc3f7', '#ffe082', true, ['#4e342e', '#5d4037', '#6d4c41', '#8d6e63']),
+    buildTheme('17. Lemon Sorbet', '#fae682', '#dec554', '#807238', '#ff5252', '#69f0ae', true, ['#f57f17', '#f9a825', '#fbc02d', '#fdd835']),
+    buildTheme('18. Coral Reef', '#fa9e96', '#d9756c', '#7d4843', '#26c6da', '#b9f6ca', true, ['#d84315', '#ff5722', '#ff7043', '#ff8a65']),
+    buildTheme('19. Vampire Dark', '#291820', '#140a0e', '#0f070a', '#ff1744', '#ff5252', false, ['#d50000', '#aa00ff', '#6200ea', '#c51162']),
+    buildTheme('20. Cotton Candy', '#ffc2e2', '#e096be', '#785675', '#40c4ff', '#ffff00', false, ['#ff80ab', '#82b1ff', '#b388ff', '#80d8ff']),
+    buildTheme('21. Pistachio', '#cfe8bc', '#a8c493', '#627357', '#ff7043', '#ffee58', true, ['#558b2f', '#689f38', '#7cb342', '#8bc34a']),
+    buildTheme('22. Malibu Sunset', '#e68295', '#bd596c', '#542a41', '#ffca28', '#00e5ff', false, ['#ff5252', '#ff7043', '#ffca28', '#ab47bc']),
+    buildTheme('23. Deep Space', '#12172e', '#070914', '#05070f', '#00e5ff', '#7c4dff', false, ['#2979ff', '#00e5ff', '#651fff', '#d500f9', '#00e676']),
+    buildTheme('24. Sakura Night', '#472a3e', '#291522', '#21111c', '#ff80ab', '#69f0ae', true, ['#ad1457', '#c2185b', '#d81b60', '#ec407a']),
+    buildTheme('25. Toxic Slime', '#243b28', '#122115', '#0e1910', '#d500f9', '#76ff03', true, ['#33691e', '#558b2f', '#689f38', '#76ff03']),
+    buildTheme('26. Royal Purple', '#6c40c9', '#4a2599', '#2e185c', '#ffd740', '#00e676', true, ['#4527a0', '#512da8', '#5e35b1', '#7e57c2']),
+    buildTheme('27. Terracotta', '#d98468', '#b35f44', '#633729', '#4dd0e1', '#ffd54f', true, ['#bf360c', '#d84315', '#e64a19', '#f4511e']),
+    buildTheme('28. Nordic Frost', '#9eb3bd', '#768c96', '#40545e', '#ff8a65', '#80d8ff', true, ['#37474f', '#455a64', '#546e7a', '#607d8b']),
+    buildTheme('29. Bubblegum Pop', '#ff91ac', '#e06382', '#7d374c', '#00e5ff', '#ffea00', false, ['#ff1744', '#00e5ff', '#ffea00', '#d500f9']),
+    buildTheme('30. Monochrome', '#525252', '#303030', '#1f1f1f', '#9e9e9e', '#ffffff', true, ['#424242', '#616161', '#757575', '#9e9e9e']),
+    buildTheme('31. Miami Vice', '#ff75b5', '#42c6ff', '#2b1d42', '#ffea00', '#00e5ff', false, ['#ff2a85', '#00e5ff', '#ffea00', '#b537f2']),
+    buildTheme('32. Golden Hour', '#ff9966', '#ff5e62', '#612936', '#ffd740', '#ffff8d', true, ['#e65100', '#ff6d00', '#ff9100', '#ffab00']),
+    buildTheme('33. Aurora Borealis', '#1a2a6c', '#114357', '#0d1f33', '#00e676', '#69f0ae', false, ['#00e676', '#00bfa5', '#00b0ff', '#651fff']),
+    buildTheme('34. Cherry Blossom', '#ffc3d0', '#ff9ebb', '#8a5266', '#4fc3f7', '#b9f6ca', true, ['#c2185b', '#d81b60', '#ec407a', '#f48fb1']),
+    buildTheme('35. Midnight Gold', '#1c1917', '#0c0a09', '#141210', '#ffd700', '#ffd740', true, ['#b8860b', '#daa520', '#eab308', '#facc15']),
+    buildTheme('36. Electric Indigo', '#4f46e5', '#312e81', '#1e1b4b', '#ec4899', '#38bdf8', false, ['#6366f1', '#8b5cf6', '#ec4899', '#06b6d4']),
+    buildTheme('37. Tropical Mango', '#fbbf24', '#f97316', '#7c2d12', '#06b6d4', '#a3e635', true, ['#ea580c', '#f97316', '#fb923c', '#fbbf24']),
+    buildTheme('38. Velvet Rose', '#881337', '#4c0519', '#3b0413', '#38bdf8', '#fda4af', true, ['#9f1239', '#be123c', '#e11d48', '#f43f5e']),
+    buildTheme('39. Cyber Matrix', '#062e16', '#021409', '#031c0d', '#10b981', '#4ade80', true, ['#047857', '#059669', '#10b981', '#34d399']),
+    buildTheme('40. Pastel Sky', '#93c5fd', '#c4b5fd', '#4c4675', '#f472b6', '#fde047', false, ['#60a5fa', '#a78bfa', '#f472b6', '#34d399']),
+    buildTheme('41. Crimson Dragon', '#7f1d1d', '#450a0a', '#2e0707', '#fbbf24', '#f87171', false, ['#dc2626', '#ea580c', '#d97706', '#eab308']),
+    buildTheme('42. Blueberry Milk', '#818cf8', '#6366f1', '#312e81', '#f472b6', '#a5f3fc', true, ['#4338ca', '#4f46e5', '#6366f1', '#818cf8']),
+    buildTheme('43. Desert Mirage', '#d97706', '#92400e', '#57280a', '#38bdf8', '#fde047', true, ['#b45309', '#d97706', '#f59e0b', '#fbbf24']),
+    buildTheme('44. Grape Soda', '#9333ea', '#581c87', '#3b0764', '#22d3ee', '#f0abfc', true, ['#7e22ce', '#9333ea', '#a855f7', '#c084fc']),
+    buildTheme('45. Seafoam Breeze', '#5eead4', '#14b8a6', '#115e59', '#f43f5e', '#fef08a', true, ['#0d9488', '#14b8a6', '#2dd4bf', '#5eead4']),
+    buildTheme('46. Volcano Lava', '#451a03', '#1c0a00', '#290f02', '#f97316', '#ef4444', false, ['#b91c1c', '#dc2626', '#ea580c', '#f59e0b']),
+    buildTheme('47. Candy Apple', '#f43f5e', '#be123c', '#691026', '#a3e635', '#fef08a', false, ['#e11d48', '#84cc16', '#eab308', '#06b6d4']),
+    buildTheme('48. Starlight Navy', '#1e3a8a', '#0f172a', '#090e1a', '#f59e0b', '#38bdf8', true, ['#1d4ed8', '#2563eb', '#3b82f6', '#60a5fa']),
+    buildTheme('49. Orchid Lilac', '#e879f9', '#c026d3', '#611869', '#38bdf8', '#bbf7d0', true, ['#a21caf', '#c026d3', '#d946ef', '#e879f9']),
+    buildTheme('50. Royal Diamond', '#334155', '#0f172a', '#1e293b', '#38bdf8', '#e2e8f0', false, ['#0284c7', '#6366f1', '#ec4899', '#14b8a6', '#f59e0b'])
+];
+
+/**
+ * 3. НАБОР ФИГУР
+ */
+const SHAPES_POOL = [
+    { matrix: [[1]], weight: 4 },
+    { matrix: [[1, 1]], weight: 7 },
+    { matrix: [[1], [1]], weight: 7 },
+    { matrix: [[1, 1, 1]], weight: 9 },
+    { matrix: [[1], [1], [1]], weight: 9 },
+    { matrix: [[1, 1, 1, 1]], weight: 9 },
+    { matrix: [[1], [1], [1], [1]], weight: 9 },
+    { matrix: [[1, 1, 1, 1, 1]], weight: 4 },
+    { matrix: [[1], [1], [1], [1], [1]], weight: 4 },
+
+    { matrix: [[1, 1], [1, 1]], weight: 9 },
+    { matrix: [[1, 1, 1], [1, 1, 1]], weight: 8 },
+    { matrix: [[1, 1], [1, 1], [1, 1]], weight: 7 },
+    { matrix: [[1, 1, 1], [1, 1, 1], [1, 1, 1]], weight: 8 },
+
+    { matrix: [[1, 1], [1, 0]], weight: 7 },
+    { matrix: [[1, 1], [0, 1]], weight: 7 },
+    { matrix: [[1, 0], [1, 1]], weight: 7 },
+    { matrix: [[0, 1], [1, 1]], weight: 7 },
+
+    { matrix: [[1, 1, 1], [1, 0, 0], [1, 0, 0]], weight: 5 },
+    { matrix: [[1, 1, 1], [0, 0, 1], [0, 0, 1]], weight: 5 },
+    { matrix: [[1, 0, 0], [1, 0, 0], [1, 1, 1]], weight: 5 },
+    { matrix: [[0, 0, 1], [0, 0, 1], [1, 1, 1]], weight: 5 },
+
+    { matrix: [[1, 0], [1, 0], [1, 1]], weight: 6 },
+    { matrix: [[0, 1], [0, 1], [1, 1]], weight: 6 },
+    { matrix: [[1, 1], [1, 0], [1, 0]], weight: 6 },
+    { matrix: [[1, 1], [0, 1], [0, 1]], weight: 6 },
+    { matrix: [[1, 1, 1], [1, 0, 0]], weight: 6 },
+    { matrix: [[1, 1, 1], [0, 0, 1]], weight: 6 },
+    { matrix: [[1, 0, 0], [1, 1, 1]], weight: 6 },
+    { matrix: [[0, 0, 1], [1, 1, 1]], weight: 6 },
+
+    { matrix: [[1, 1, 1], [0, 1, 0]], weight: 6 },
+    { matrix: [[0, 1, 0], [1, 1, 1]], weight: 6 },
+    { matrix: [[1, 0], [1, 1], [1, 0]], weight: 6 },
+    { matrix: [[0, 1], [1, 1], [0, 1]], weight: 6 },
+
+    { matrix: [[1, 1, 0], [0, 1, 1]], weight: 5 },
+    { matrix: [[0, 1, 1], [1, 1, 0]], weight: 5 },
+    { matrix: [[0, 1], [1, 1], [1, 0]], weight: 5 },
+    { matrix: [[1, 0], [1, 1], [0, 1]], weight: 5 }
+];
+
+const PRAISES = [
+    { text: 'ХОРОШО!', color: '#fff176' },
+    { text: 'ОТЛИЧНО!', color: '#80d8ff' },
+    { text: 'МОЩНО!', color: '#ffd54f' },
+    { text: 'ВЕЛИКОЛЕПНО!', color: '#ff8a80' },
+    { text: 'ФАНТАСТИКА!', color: '#ea80fc' },
+    { text: 'ЛЕГЕНДАРНО!', color: '#69f0ae' },
+    { text: 'БОЖЕСТВЕННО!', color: '#ff4081' }
+];
+
+/**
+ * 4. ОСНОВНОЙ КЛАСС ИГРЫ + BEAM SEARCH AI + СЕРИИ КОМБО
+ */
+class BlockBlastGame {
+    constructor() {
+        this.canvas = document.getElementById('game-canvas');
+        this.ctx = this.canvas.getContext('2d', { alpha: false });
+        this.sound = new SoundFX();
+
+        this.boardCache = document.createElement('canvas');
+        this.boardCacheCtx = this.boardCache.getContext('2d');
+
+        localStorage.removeItem('bb_rep_best');
+        this.bestScore = parseInt(localStorage.getItem('bb_real_best_score') || '0', 10);
+
+        this.themeIdx = parseInt(localStorage.getItem('bb_theme_idx') || '0', 10) % THEMES.length;
+        this.theme = THEMES[this.themeIdx];
+
+        this.autoThemeChange = false;
+        this.lastThemeScoreMilestone = 0;
+        this.dragSpeedMult = 1.35;
+
+        // ИИ-Автопилот
+        this.aiEnabled = false;
+        this.aiSpeedMode = 0; // 0 = 1x, 1 = 3x, 2 = MAX
+        this.aiCurrentTask = null;
+        this.aiCooldown = 0;
+
+        this.grid = this.createEmptyGrid();
+        this.score = 0;
+        this.displayedScore = 0;
+
+        // Механика Серий Комбо (Streak + 3 заряда удержания)
+        this.streak = 0;
+        this.comboGraceLeft = 0; // От 3 до 0 ходов до сгорания серии комбо
+        this.maxComboReached = 0;
+
+        this.dock = [null, null, null];
+        this.dragging = null;
+        this.ghost = null;
+
+        // Спецэффекты и фоновые частицы
+        this.bgParticles = [];
+        this.particles = [];
+        this.shockwaves = [];
+        this.laserFlashes = [];
+        this.clearingAnims = [];
+        this.praises = [];
+        this.shakeTimer = 0;
+
+        // Координаты кнопок
+        this.aiBtnRect = { x: 0, y: 0, w: 108, h: 30 };
+        this.aiSpeedBtnRect = { x: 0, y: 0, w: 86, h: 30 };
+        this.themeBtnRect = { x: 0, y: 0, w: 42, h: 42 };
+        this.gearBtnRect = { x: 0, y: 0, w: 42, h: 42 };
+
+        this.width = 0;
+        this.height = 0;
+
+        this.initThemeModal();
+        this.syncLayout(true);
+        this.initAmbientParticles();
+        this.spawnSmartDockPieces();
+        this.bindPointerEvents();
+        this.startLoop();
+    }
+
+    createEmptyGrid() {
+        return Array.from({ length: 8 }, () => Array(8).fill(null));
+    }
+
+    initAmbientParticles() {
+        this.bgParticles = Array.from({ length: 18 }, () => ({
+            x: Math.random() * (this.width || 400),
+            y: Math.random() * (this.height || 800),
+            r: 1.5 + Math.random() * 3,
+            vy: -0.25 - Math.random() * 0.4,
+            vx: (Math.random() - 0.5) * 0.3,
+            alpha: 0.12 + Math.random() * 0.22,
+            phase: Math.random() * Math.PI * 2
+        }));
+    }
+
+    /**
+     * 5. УЛУЧШЕННЫЙ ИИ-БОТ (Full-Hand Beam Search на 3 фигуры вперед)
+     * Находит последовательность ходов, которая сохраняет жизнь, максимизирует серию комбо и очищает поле
+     */
+    findBestAIMove() {
+        const startBoard = this.grid.map(row => row.map(c => c !== null ? 1 : 0));
+        const availablePieces = this.dock.filter(p => p !== null);
+        if (availablePieces.length === 0) return null;
+
+        // Все возможные порядки выкладывания оставшихся фигур (до 6 перестановок)
+        const permutations = this.getPermutations(availablePieces);
+        let bestFirstMove = null;
+        let globalBestScore = -Infinity;
+
+        for (const perm of permutations) {
+            // Beam Search по текущей перестановке фигур
+            let beam = [{
+                board: startBoard,
+                score: 0,
+                streak: this.streak,
+                grace: this.comboGraceLeft,
+                firstMove: null
+            }];
+
+            for (let step = 0; step < perm.length; step++) {
+                const piece = perm[step];
+                const nextBeam = [];
+
+                for (const state of beam) {
+                    const moves = this.getAllValidPlacements(state.board, piece.matrix);
+                    for (const mv of moves) {
+                        const sim = this.simulateBinaryMove(state.board, piece.matrix, mv.r, mv.c);
+
+                        let nextStreak = state.streak;
+                        let nextGrace = state.grace;
+                        let stepReward = 0;
+
+                        if (sim.clearedLines > 0) {
+                            nextStreak++;
+                            nextGrace = 3;
+                            // Огромный приоритет за продолжение и наращивание серии комбо!
+                            stepReward +=
+                                (sim.clearedLines * 1100 * sim.clearedLines) +
+                                (nextStreak * 950) +
+                                (state.streak > 0 && state.grace === 1 ? 2500 : 0); // Спасение горящего комбо!
+                        } else {
+                            if (nextGrace > 0) {
+                                nextGrace--;
+                                if (nextGrace === 0) {
+                                    // Штраф за потерю накопленного комбо
+                                    stepReward -= state.streak * 600;
+                                    nextStreak = 0;
+                                }
+                            }
+                        }
+
+                        const boardHealth = this.evaluateBoardState(sim.board);
+                        const totalScore = state.score + stepReward + (step === perm.length - 1 ? boardHealth * 1.4 : boardHealth * 0.35);
+
+                        nextBeam.push({
+                            board: sim.board,
+                            score: totalScore,
+                            streak: nextStreak,
+                            grace: nextGrace,
+                            firstMove: state.firstMove || { piece, targetR: mv.r, targetC: mv.c }
+                        });
+                    }
+                }
+
+                if (nextBeam.length === 0) {
+                    beam = [];
+                    break;
+                }
+
+                // Оставляем топ-8 лучших состояний на каждом шаге для мгновенного быстродействия
+                nextBeam.sort((a, b) => b.score - a.score);
+                beam = nextBeam.slice(0, 8);
+            }
+
+            if (beam.length > 0 && beam[0].score > globalBestScore) {
+                globalBestScore = beam[0].score;
+                bestFirstMove = beam[0].firstMove;
+            }
+        }
+
+        // Если полная цепочка из всех фигур не нашлась, берем лучший одиночный ход
+        if (!bestFirstMove) {
+            for (const p of availablePieces) {
+                const moves = this.getAllValidPlacements(startBoard, p.matrix);
+                if (moves.length > 0) {
+                    return { piece: p, targetR: moves[0].r, targetC: moves[0].c };
+                }
+            }
+        }
+
+        return bestFirstMove;
+    }
+
+    getPermutations(arr) {
+        if (arr.length <= 1) return [arr];
+        const result = [];
+        for (let i = 0; i < arr.length; i++) {
+            const current = arr[i];
+            const remaining = arr.slice(0, i).concat(arr.slice(i + 1));
+            const perms = this.getPermutations(remaining);
+            for (const p of perms) {
+                result.push([current].concat(p));
+            }
+        }
+        return result;
+    }
+
+    getAllValidPlacements(b, matrix) {
+        const list = [];
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                if (this.canFitBinary(b, matrix, r, c)) {
+                    list.push({ r, c });
+                }
+            }
+        }
+        return list;
+    }
+
+    canFitBinary(b, matrix, r0, c0) {
+        for (let r = 0; r < matrix.length; r++) {
+            for (let c = 0; c < matrix[r].length; c++) {
+                if (matrix[r][c] === 1) {
+                    const gr = r0 + r;
+                    const gc = c0 + c;
+                    if (gr < 0 || gr >= 8 || gc < 0 || gc >= 8 || b[gr][gc] === 1) return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    simulateBinaryMove(b, matrix, r0, c0) {
+        const next = b.map(row => [...row]);
+        for (let r = 0; r < matrix.length; r++) {
+            for (let c = 0; c < matrix[r].length; c++) {
+                if (matrix[r][c] === 1) next[r0 + r][c0 + c] = 1;
+            }
+        }
+
+        const fullRows = [];
+        const fullCols = [];
+        for (let r = 0; r < 8; r++) {
+            if (next[r].every(v => v === 1)) fullRows.push(r);
+        }
+        for (let c = 0; c < 8; c++) {
+            let full = true;
+            for (let r = 0; r < 8; r++) {
+                if (next[r][c] === 0) { full = false; break; }
+            }
+            if (full) fullCols.push(c);
+        }
+
+        fullRows.forEach(r => { for (let c = 0; c < 8; c++) next[r][c] = 0; });
+        fullCols.forEach(c => { for (let r = 0; r < 8; r++) next[r][c] = 0; });
+
+        return {
+            board: next,
+            clearedLines: fullRows.length + fullCols.length
+        };
+    }
+
+    /**
+     * Продвинутая эвристика оценки поля для ИИ:
+     * - Держит место под 3x3 и длинные палки 1x5
+     * - Поощряет почти собранные линии (6-7 клеток из 8) для легкого комбо на следующем ходу
+     * - Жестко штрафует за изолированные дырки
+     */
+    evaluateBoardState(b) {
+        let emptyCells = 0;
+        let isolatedHoles = 0;
+        let transitions = 0;
+        let space3x3Count = 0;
+        let almostFullLinesBonus = 0;
+
+        for (let r = 0; r < 8; r++) {
+            let rowFilled = 0;
+            let colFilled = 0;
+            for (let c = 0; c < 8; c++) {
+                const val = b[r][c];
+                rowFilled += val;
+                colFilled += b[c][r];
+
+                if (val === 0) {
+                    emptyCells++;
+                    const up = r === 0 ? 1 : b[r - 1][c];
+                    const down = r === 7 ? 1 : b[r + 1][c];
+                    const left = c === 0 ? 1 : b[r][c - 1];
+                    const right = c === 7 ? 1 : b[r][c + 1];
+                    const walled = up + down + left + right;
+                    if (walled === 4) isolatedHoles += 3.5;
+                    else if (walled === 3) isolatedHoles += 1.2;
+                }
+
+                if (c < 7 && val !== b[r][c + 1]) transitions++;
+                if (r < 7 && val !== b[r + 1][c]) transitions++;
+            }
+            if (rowFilled === 6 || rowFilled === 7) almostFullLinesBonus += 45;
+            if (colFilled === 6 || colFilled === 7) almostFullLinesBonus += 45;
+        }
+
+        for (let r = 0; r <= 5; r++) {
+            for (let c = 0; c <= 5; c++) {
+                let clear3x3 = true;
+                for (let dr = 0; dr < 3 && clear3x3; dr++) {
+                    for (let dc = 0; dc < 3; dc++) {
+                        if (b[r + dr][c + dc] === 1) { clear3x3 = false; break; }
+                    }
+                }
+                if (clear3x3) space3x3Count++;
+            }
+        }
+
+        const safetyBonus3x3 = space3x3Count > 0 ? (220 + Math.min(space3x3Count, 6) * 40) : -420;
+        return (emptyCells * 18) + safetyBonus3x3 + almostFullLinesBonus - (isolatedHoles * 44) - (transitions * 12);
+    }
+
+    updateAIAutopilot() {
+        if (!this.aiEnabled) return;
+        if (document.getElementById('modal-overlay').classList.contains('active')) return;
+        if (this.dragging && !this.aiCurrentTask) return;
+
+        if (this.aiCooldown > 0) {
+            this.aiCooldown--;
+            return;
+        }
+
+        if (!this.aiCurrentTask) {
+            const best = this.findBestAIMove();
+            if (!best) return;
+
+            const p = best.piece;
+            const rows = p.matrix.length;
+            const cols = p.matrix[0].length;
+            const targetX = this.boardX + (best.targetC + cols / 2) * this.cellSize;
+            const targetY = this.boardY + (best.targetR + rows / 2) * this.cellSize;
+
+            if (this.aiSpeedMode === 2) {
+                this.placePieceOnBoard(p, best.targetR, best.targetC);
+                this.aiCooldown = 3;
+                return;
+            }
+
+            this.dragging = p;
+            p.isDragging = true;
+            this.sound.pickup();
+
+            this.aiCurrentTask = {
+                piece: p,
+                startX: p.x,
+                startY: p.y,
+                targetX,
+                targetY,
+                targetR: best.targetR,
+                targetC: best.targetC,
+                progress: 0
+            };
+            return;
+        }
+
+        const task = this.aiCurrentTask;
+        const speedStep = this.aiSpeedMode === 1 ? 0.12 : 0.048;
+        task.progress = Math.min(1, task.progress + speedStep);
+
+        const t = task.progress;
+        const ease = t < 0.5 ? 4 * t * t * t : 1 - Math.pow(-2 * t + 2, 3) / 2;
+
+        task.piece.x = task.startX + (task.targetX - task.startX) * ease;
+        task.piece.y = task.startY + (task.targetY - task.startY) * ease;
+        task.piece.scale = task.piece.dockScale + (1.0 - task.piece.dockScale) * Math.min(1, t * 2.5);
+
+        if (t > 0.6) {
+            const lines = this.getPreviewClearLines(task.piece.matrix, task.targetR, task.targetC);
+            this.ghost = { r: task.targetR, c: task.targetC, rows: lines.rows, cols: lines.cols };
+        }
+
+        if (task.progress >= 1) {
+            const p = task.piece;
+            p.isDragging = false;
+            this.dragging = null;
+            this.ghost = null;
+            this.aiCurrentTask = null;
+
+            this.placePieceOnBoard(p, task.targetR, task.targetC);
+            this.aiCooldown = this.aiSpeedMode === 1 ? 4 : 10;
+        }
+    }
+
+    toggleAIBot(forceState = null) {
+        this.aiEnabled = forceState !== null ? forceState : !this.aiEnabled;
+        if (!this.aiEnabled && this.aiCurrentTask) {
+            const p = this.aiCurrentTask.piece;
+            p.isDragging = false;
+            p.scale = p.dockScale;
+            p.x = p.baseX;
+            p.y = p.baseY;
+            this.dragging = null;
+            this.ghost = null;
+            this.aiCurrentTask = null;
+        }
+        const modalBtn = document.getElementById('btn-modal-ai');
+        if (modalBtn) {
+            modalBtn.textContent = `🤖 Запустить AI-Бота: ${this.aiEnabled ? 'ВКЛ ⚡' : 'ВЫКЛ'}`;
+        }
+        this.showToast(this.aiEnabled ? '🤖 Умный AI-Бот включен! Строим комбо' : '🤖 AI-Бот остановлен');
+    }
+
+    cycleAISpeed() {
+        this.aiSpeedMode = (this.aiSpeedMode + 1) % 3;
+        const labels = ['1x (Плавно)', '3x (Быстро)', 'MAX (Турбо ⚡)'];
+        if (!this.aiEnabled) {
+            this.toggleAIBot(true);
+        }
+        this.showToast(`Скорость AI: ${labels[this.aiSpeedMode]}`);
+    }
+
+    /**
+     * 6. УМНЫЙ ГЕНЕРАТОР НОВЫХ ФИГУР (Помогает удерживать длинные серии комбо)
+     */
+    spawnSmartDockPieces() {
+        const chosenMatrices = [];
+
+        const scoredPool = SHAPES_POOL.map(item => {
+            const fitInfo = this.evaluateShapeOnGrid(this.grid, item.matrix);
+            return {
+                matrix: item.matrix,
+                weight: item.weight,
+                fitsCount: fitInfo.fitsCount,
+                maxLinesCleared: fitInfo.maxLinesCleared,
+                aiScore: item.weight + (fitInfo.maxLinesCleared * 34) + Math.min(fitInfo.fitsCount, 12) * 1.6
+            };
+        });
+
+        const lineClearCandidates = scoredPool.filter(s => s.maxLinesCleared > 0);
+        if (lineClearCandidates.length > 0 && Math.random() < 0.84) {
+            chosenMatrices.push(this.weightedPick(lineClearCandidates, 'aiScore'));
+        } else {
+            const validPool = scoredPool.filter(s => s.fitsCount > 0);
+            chosenMatrices.push(this.weightedPick(validPool.length ? validPool : scoredPool, 'aiScore'));
+        }
+
+        let simGrid = this.cloneGrid(this.grid);
+        simGrid = this.simulateBestPlacement(simGrid, chosenMatrices[0]);
+
+        for (let slot = 1; slot < 3; slot++) {
+            const usedKeys = chosenMatrices.map(m => JSON.stringify(m));
+            const nextCandidates = SHAPES_POOL.filter(s => !usedKeys.includes(JSON.stringify(s.matrix))).map(item => {
+                const simFit = this.evaluateShapeOnGrid(simGrid, item.matrix);
+                return {
+                    matrix: item.matrix,
+                    score: simFit.fitsCount > 0 ? (item.weight + simFit.maxLinesCleared * 25) : 0.01
+                };
+            });
+
+            const picked = this.weightedPick(nextCandidates, 'score');
+            chosenMatrices.push(picked);
+            simGrid = this.simulateBestPlacement(simGrid, picked);
+        }
+
+        chosenMatrices.sort(() => Math.random() - 0.5);
+        this.setDockFromMatrices(chosenMatrices);
+    }
+
+    evaluateShapeOnGrid(gridState, matrix) {
+        let fitsCount = 0;
+        let maxLinesCleared = 0;
+
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                if (this.canFitOnGrid(gridState, matrix, r, c)) {
+                    fitsCount++;
+                    const cleared = this.countClearedLinesOnGrid(gridState, matrix, r, c);
+                    if (cleared > maxLinesCleared) maxLinesCleared = cleared;
+                }
+            }
+        }
+        return { fitsCount, maxLinesCleared };
+    }
+
+    canFitOnGrid(gridState, matrix, r0, c0) {
+        for (let r = 0; r < matrix.length; r++) {
+            for (let c = 0; c < matrix[r].length; c++) {
+                if (matrix[r][c] === 1) {
+                    const gr = r0 + r;
+                    const gc = c0 + c;
+                    if (gr < 0 || gr >= 8 || gc < 0 || gc >= 8 || gridState[gr][gc] !== null) return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    countClearedLinesOnGrid(gridState, matrix, r0, c0) {
+        const temp = gridState.map(row => row.map(cell => cell !== null));
+        for (let r = 0; r < matrix.length; r++) {
+            for (let c = 0; c < matrix[r].length; c++) {
+                if (matrix[r][c] === 1) temp[r0 + r][c0 + c] = true;
+            }
+        }
+        let lines = 0;
+        for (let r = 0; r < 8; r++) if (temp[r].every(Boolean)) lines++;
+        for (let c = 0; c < 8; c++) {
+            let full = true;
+            for (let r = 0; r < 8; r++) if (!temp[r][c]) { full = false; break; }
+            if (full) lines++;
+        }
+        return lines;
+    }
+
+    simulateBestPlacement(gridState, matrix) {
+        let bestR = -1, bestC = -1, bestLines = -1;
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                if (this.canFitOnGrid(gridState, matrix, r, c)) {
+                    const l = this.countClearedLinesOnGrid(gridState, matrix, r, c);
+                    if (l > bestLines) {
+                        bestLines = l;
+                        bestR = r;
+                        bestC = c;
+                    }
+                }
+            }
+        }
+        const next = this.cloneGrid(gridState);
+        if (bestR === -1) return next;
+
+        for (let r = 0; r < matrix.length; r++) {
+            for (let c = 0; c < matrix[r].length; c++) {
+                if (matrix[r][c] === 1) next[bestR + r][bestC + c] = this.theme.shades[0];
+            }
+        }
+        const fullRows = [], fullCols = [];
+        for (let r = 0; r < 8; r++) if (next[r].every(cell => cell !== null)) fullRows.push(r);
+        for (let c = 0; c < 8; c++) {
+            let full = true;
+            for (let r = 0; r < 8; r++) if (next[r][c] === null) { full = false; break; }
+            if (full) fullCols.push(c);
+        }
+        fullRows.forEach(r => { for (let c = 0; c < 8; c++) next[r][c] = null; });
+        fullCols.forEach(c => { for (let r = 0; r < 8; r++) next[r][c] = null; });
+        return next;
+    }
+
+    cloneGrid(g) { return g.map(row => [...row]); }
+
+    weightedPick(list, prop) {
+        const total = list.reduce((sum, item) => sum + item[prop], 0);
+        let rnd = Math.random() * total;
+        for (const item of list) {
+            if (rnd < item[prop]) return item.matrix;
+            rnd -= item[prop];
+        }
+        return list[0].matrix;
+    }
+
+    setDockFromMatrices(matrices) {
+        const centerX = this.width / 2;
+        const dockSpan = Math.min(this.width - 20, this.gridPixelSize + this.frameThickness * 2);
+        const dockLeft = centerX - dockSpan / 2;
+        const slotW = dockSpan / 3;
+
+        for (let i = 0; i < 3; i++) {
+            const matrix = matrices[i];
+            const sx = dockLeft + slotW * i + slotW / 2;
+            const maxDim = Math.max(matrix.length, matrix[0].length);
+            const dockScale = maxDim >= 5 ? 0.44 : 0.53;
+
+            this.dock[i] = {
+                index: i,
+                matrix,
+                colorGrid: this.generateColorMatrix(matrix),
+                baseX: sx,
+                baseY: this.dockY,
+                x: sx,
+                y: this.dockY,
+                dockScale,
+                scale: dockScale,
+                isDragging: false,
+                canFit: true
+            };
+        }
+        this.checkPlayability();
+    }
+
+    generateColorMatrix(matrix) {
+        const shades = this.theme.shades;
+        const solidShade = shades[Math.floor(Math.random() * shades.length)];
+        return matrix.map(row =>
+            row.map(v => {
+                if (!v) return null;
+                return this.theme.mosaic
+                    ? shades[Math.floor(Math.random() * shades.length)]
+                    : solidShade;
+            })
+        );
+    }
+
+    /**
+     * 7. ГЕОМЕТРИЯ ЭКРАНА И PRE-RENDER ДОСКИ
+     */
+    syncLayout(force = false) {
+        const w = document.documentElement.clientWidth || window.innerWidth;
+        const h = document.documentElement.clientHeight || window.innerHeight;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2.5);
+
+        if (!force && w === this.width && h === this.height) return;
+
+        this.width = w;
+        this.height = h;
+
+        this.canvas.width = Math.round(w * dpr);
+        this.canvas.height = Math.round(h * dpr);
+        this.canvas.style.width = w + 'px';
+        this.canvas.style.height = h + 'px';
+        this.ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+        const maxW = Math.min(w, 460);
+        const centerX = w / 2;
+
+        this.topBarY = Math.max(16, h * 0.03);
+        this.scoreCenterY = this.topBarY + Math.min(82, h * 0.098);
+
+        const maxBoardW = maxW - 32;
+        const maxBoardH = h * 0.49;
+        const rawBoard = Math.min(maxBoardW, maxBoardH);
+
+        this.cellSize = Math.floor(rawBoard / 8);
+        this.gridPixelSize = this.cellSize * 8;
+        this.frameThickness = Math.max(11, Math.round(this.cellSize * 0.25));
+
+        this.boardX = Math.round(centerX - this.gridPixelSize / 2);
+        this.boardY = Math.round(this.scoreCenterY + Math.min(74, h * 0.092));
+
+        const leftEdge = this.boardX - this.frameThickness;
+        const rightEdge = centerX + this.gridPixelSize / 2 + this.frameThickness;
+
+        // Кнопки Beta и NEW в правом верхнем углу
+        this.gearBtnRect = { x: rightEdge - 44, y: this.topBarY, w: 42, h: 42 };
+        this.themeBtnRect = { x: rightEdge - 102, y: this.topBarY, w: 42, h: 42 };
+
+        // Аккуратные стеклянные капсулы управления AI по бокам от ромба счета
+        this.aiBtnRect = { x: leftEdge, y: this.scoreCenterY - 15, w: 94, h: 30 };
+        this.aiSpeedBtnRect = { x: rightEdge - 80, y: this.scoreCenterY - 15, w: 80, h: 30 };
+
+        const boardBottom = this.boardY + this.gridPixelSize + this.frameThickness;
+        this.dockY = boardBottom + (h - boardBottom) * 0.46;
+
+        const dockSpan = Math.min(w - 20, this.gridPixelSize + this.frameThickness * 2);
+        const dockLeft = centerX - dockSpan / 2;
+        const slotW = dockSpan / 3;
+
+        for (let i = 0; i < 3; i++) {
+            const sx = dockLeft + slotW * i + slotW / 2;
+            if (this.dock[i]) {
+                this.dock[i].baseX = sx;
+                this.dock[i].baseY = this.dockY;
+                if (!this.dock[i].isDragging) {
+                    this.dock[i].x = sx;
+                    this.dock[i].y = this.dockY;
+                }
+            }
+        }
+
+        this.rebuildBoardCache(dpr);
+    }
+
+    rebuildBoardCache(dpr = window.devicePixelRatio || 1) {
+        const pad = 24;
+        const totalW = this.gridPixelSize + this.frameThickness * 2 + pad * 2;
+        const totalH = this.gridPixelSize + this.frameThickness * 2 + pad * 2;
+
+        this.boardCache.width = Math.round(totalW * dpr);
+        this.boardCache.height = Math.round(totalH * dpr);
+        this.boardCacheW = totalW;
+        this.boardCacheH = totalH;
+        this.boardCacheOffset = this.frameThickness + pad;
+
+        const c = this.boardCacheCtx;
+        c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        c.clearRect(0, 0, totalW, totalH);
+
+        const fx = pad;
+        const fy = pad;
+        const fw = this.gridPixelSize + this.frameThickness * 2;
+        const fh = this.gridPixelSize + this.frameThickness * 2;
+        const gx = pad + this.frameThickness;
+        const gy = pad + this.frameThickness;
+
+        // Тень под рамкой поля
+        c.save();
+        c.shadowColor = 'rgba(0, 0, 0, 0.35)';
+        c.shadowBlur = 18;
+        c.shadowOffsetY = 6;
+        this.roundRect(c, fx, fy, fw, fh, 13);
+        c.fillStyle = this.theme.frameOuter;
+        c.fill();
+        c.restore();
+
+        c.fillStyle = this.theme.boardBg;
+        c.fillRect(gx, gy, this.gridPixelSize, this.gridPixelSize);
+
+        for (let i = 1; i < 8; i++) {
+            const x = gx + i * this.cellSize;
+            const y = gy + i * this.cellSize;
+
+            c.fillStyle = this.theme.gridDark;
+            c.fillRect(x - 1, gy, 1, this.gridPixelSize);
+            c.fillRect(gx, y - 1, this.gridPixelSize, 1);
+
+            c.fillStyle = this.theme.gridLight;
+            c.fillRect(x, gy, 1, this.gridPixelSize);
+            c.fillRect(gx, y, this.gridPixelSize, 1);
+        }
+
+        c.strokeStyle = this.theme.frameInner;
+        c.lineWidth = 2;
+        c.strokeRect(gx - 1, gy - 1, this.gridPixelSize + 2, this.gridPixelSize + 2);
+
+        const ledPositions = [];
+        const stepX = (fw - this.frameThickness) / 8;
+        const stepY = (fh - this.frameThickness) / 8;
+        const startX = fx + this.frameThickness / 2;
+        const startY = fy + this.frameThickness / 2;
+        const endX = fx + fw - this.frameThickness / 2;
+        const endY = fy + fh - this.frameThickness / 2;
+
+        for (let i = 0; i < 9; i++) {
+            ledPositions.push({ x: startX + i * stepX, y: startY });
+            ledPositions.push({ x: startX + i * stepX, y: endY });
+            if (i > 0 && i < 8) {
+                ledPositions.push({ x: startX, y: startY + i * stepY });
+                ledPositions.push({ x: endX, y: startY + i * stepY });
+            }
+        }
+
+        const glowR = this.frameThickness * 1.15;
+        for (const pt of ledPositions) {
+            const rad = c.createRadialGradient(pt.x, pt.y, 1, pt.x, pt.y, glowR);
+            rad.addColorStop(0, this.theme.ledCore);
+            rad.addColorStop(0.28, this.theme.ledMid);
+            rad.addColorStop(1, this.theme.ledOuter);
+
+            c.fillStyle = rad;
+            c.beginPath();
+            c.arc(pt.x, pt.y, glowR, 0, Math.PI * 2);
+            c.fill();
+
+            c.fillStyle = '#ffffff';
+            c.beginPath();
+            c.arc(pt.x, pt.y, 2.2, 0, Math.PI * 2);
+            c.fill();
+        }
+    }
+
+    /**
+     * 8. ОБРАБОТКА ВВОДА
+     */
+    bindPointerEvents() {
+        const getCoords = (e) => {
+            const t = e.touches && e.touches[0] ? e.touches[0] : (e.changedTouches && e.changedTouches[0] ? e.changedTouches[0] : e);
+            return {
+                x: t.clientX,
+                y: t.clientY,
+                isTouch: Boolean(e.touches || e.pointerType === 'touch')
+            };
+        };
+
+        const onDown = (e) => {
+            if (document.getElementById('modal-overlay').classList.contains('active')) return;
+            const pos = getCoords(e);
+
+            if (this.inRect(pos.x, pos.y, this.aiBtnRect, 8)) {
+                this.toggleAIBot();
+                return;
+            }
+            if (this.inRect(pos.x, pos.y, this.aiSpeedBtnRect, 8)) {
+                this.cycleAISpeed();
+                return;
+            }
+            if (this.inRect(pos.x, pos.y, this.themeBtnRect, 10)) {
+                this.nextTheme();
+                return;
+            }
+            if (this.inRect(pos.x, pos.y, this.gearBtnRect, 10)) {
+                this.openModal(false);
+                return;
+            }
+
+            const dockZoneTop = this.boardY + this.gridPixelSize;
+            let picked = null;
+
+            if (pos.y >= dockZoneTop - 15) {
+                if (this.aiEnabled) this.toggleAIBot(false);
+
+                const slotIdx = Math.min(2, Math.max(0, Math.floor(pos.x / (this.width / 3))));
+                if (this.dock[slotIdx]) {
+                    picked = this.dock[slotIdx];
+                } else {
+                    let minDist = 110;
+                    for (const p of this.dock) {
+                        if (!p) continue;
+                        const d = Math.hypot(pos.x - p.baseX, pos.y - p.baseY);
+                        if (d < minDist) { minDist = d; picked = p; }
+                    }
+                }
+            }
+
+            if (picked) {
+                if (e.cancelable) e.preventDefault();
+                this.dragging = picked;
+                picked.isDragging = true;
+                picked.scale = 1.0;
+
+                picked.touchStartX = pos.x;
+                picked.touchStartY = pos.y;
+                picked.liftOffset = pos.isTouch ? 86 : 42;
+
+                picked.x = pos.x;
+                picked.y = pos.y - picked.liftOffset;
+
+                this.sound.pickup();
+                this.updateGhostSnap();
+            }
+        };
+
+        const onMove = (e) => {
+            if (!this.dragging || this.aiCurrentTask) return;
+            if (e.cancelable) e.preventDefault();
+            const pos = getCoords(e);
+            const p = this.dragging;
+
+            const dx = (pos.x - p.touchStartX) * (pos.isTouch ? 1.15 : 1.0);
+            const dy = (pos.y - p.touchStartY) * (pos.isTouch ? this.dragSpeedMult : 1.0);
+
+            p.x = p.touchStartX + dx;
+            p.y = (p.touchStartY - p.liftOffset) + dy;
+
+            this.updateGhostSnap();
+        };
+
+        const onUp = () => {
+            if (!this.dragging || this.aiCurrentTask) return;
+            const p = this.dragging;
+
+            if (this.ghost) {
+                this.placePieceOnBoard(p, this.ghost.r, this.ghost.c);
+            } else {
+                p.isDragging = false;
+                p.scale = p.dockScale;
+                p.x = p.baseX;
+                p.y = p.baseY;
+                this.sound.invalid();
+            }
+
+            this.dragging = null;
+            this.ghost = null;
+        };
+
+        if (window.PointerEvent) {
+            this.canvas.addEventListener('pointerdown', onDown);
+            window.addEventListener('pointermove', onMove, { passive: false });
+            window.addEventListener('pointerup', onUp);
+            window.addEventListener('pointercancel', onUp);
+        } else {
+            this.canvas.addEventListener('touchstart', onDown, { passive: false });
+            window.addEventListener('touchmove', onMove, { passive: false });
+            window.addEventListener('touchend', onUp);
+            this.canvas.addEventListener('mousedown', onDown);
+            window.addEventListener('mousemove', onMove);
+            window.addEventListener('mouseup', onUp);
+        }
+    }
+
+    inRect(x, y, r, pad = 0) {
+        return x >= r.x - pad && x <= r.x + r.w + pad && y >= r.y - pad && y <= r.y + r.h + pad;
+    }
+
+    updateGhostSnap() {
+        const p = this.dragging;
+        if (!p) { this.ghost = null; return; }
+
+        const rows = p.matrix.length;
+        const cols = p.matrix[0].length;
+        const pieceW = cols * this.cellSize;
+        const pieceH = rows * this.cellSize;
+
+        const topLeftX = p.x - pieceW / 2;
+        const topLeftY = p.y - pieceH / 2;
+
+        const exactC = (topLeftX - this.boardX) / this.cellSize;
+        const exactR = (topLeftY - this.boardY) / this.cellSize;
+
+        const baseR = Math.round(exactR);
+        const baseC = Math.round(exactC);
+
+        const candidates = [
+            { r: baseR, c: baseC },
+            { r: baseR - 1, c: baseC },
+            { r: baseR + 1, c: baseC },
+            { r: baseR, c: baseC - 1 },
+            { r: baseR, c: baseC + 1 }
+        ];
+
+        let best = null;
+        let minDist = 0.82;
+
+        for (const cand of candidates) {
+            const d = Math.hypot(exactR - cand.r, exactC - cand.c);
+            if (d <= minDist && this.canFitOnGrid(this.grid, p.matrix, cand.r, cand.c)) {
+                minDist = d;
+                best = cand;
+            }
+        }
+
+        if (best) {
+            const lines = this.getPreviewClearLines(p.matrix, best.r, best.c);
+            this.ghost = { r: best.r, c: best.c, rows: lines.rows, cols: lines.cols };
+        } else {
+            this.ghost = null;
+        }
+    }
+
+    getPreviewClearLines(matrix, r0, c0) {
+        const temp = this.grid.map(row => row.map(cell => cell !== null));
+        for (let r = 0; r < matrix.length; r++) {
+            for (let c = 0; c < matrix[r].length; c++) {
+                if (matrix[r][c] === 1) temp[r0 + r][c0 + c] = true;
+            }
+        }
+        const rows = [], cols = [];
+        for (let r = 0; r < 8; r++) if (temp[r].every(Boolean)) rows.push(r);
+        for (let c = 0; c < 8; c++) {
+            let full = true;
+            for (let r = 0; r < 8; r++) if (!temp[r][c]) { full = false; break; }
+            if (full) cols.push(c);
+        }
+        return { rows, cols };
+    }
+
+    /**
+     * 9. УСТАНОВКА БЛОКА И РАСЧЕТ ПРОГРЕССИВНЫХ ОЧКОВ ЗА СЕРИИ КОМБО
+     */
+    placePieceOnBoard(piece, r0, c0) {
+        this.sound.place();
+        let placed = 0;
+
+        for (let r = 0; r < piece.matrix.length; r++) {
+            for (let c = 0; c < piece.matrix[r].length; c++) {
+                if (piece.matrix[r][c] === 1) {
+                    this.grid[r0 + r][c0 + c] = piece.colorGrid[r][c];
+                    placed++;
+                }
+            }
+        }
+
+        this.dock[piece.index] = null;
+
+        const fullRows = [], fullCols = [];
+        for (let r = 0; r < 8; r++) if (this.grid[r].every(cell => cell !== null)) fullRows.push(r);
+        for (let c = 0; c < 8; c++) {
+            let full = true;
+            for (let r = 0; r < 8; r++) if (this.grid[r][c] === null) { full = false; break; }
+            if (full) fullCols.push(c);
+        }
+
+        const totalLines = fullRows.length + fullCols.length;
+        let pts = placed * 10; // Базовые очки за саму фигуру
+
+        if (totalLines > 0) {
+            this.streak++;
+            this.comboGraceLeft = 3; // Восстанавливаем все 3 заряда удержания серии комбо!
+            if (this.streak > this.maxComboReached) this.maxComboReached = this.streak;
+
+            // Лазерные вспышки вдоль закрытых рядов и столбцов
+            fullRows.forEach(r => {
+                this.laserFlashes.push({
+                    x: this.boardX,
+                    y: this.boardY + r * this.cellSize,
+                    w: this.gridPixelSize,
+                    h: this.cellSize,
+                    alpha: 0.9
+                });
+            });
+            fullCols.forEach(c => {
+                this.laserFlashes.push({
+                    x: this.boardX + c * this.cellSize,
+                    y: this.boardY,
+                    w: this.cellSize,
+                    h: this.gridPixelSize,
+                    alpha: 0.9
+                });
+            });
+
+            const cells = new Set();
+            fullRows.forEach(r => { for (let c = 0; c < 8; c++) cells.add(`${r},${c}`); });
+            fullCols.forEach(c => { for (let r = 0; r < 8; r++) cells.add(`${r},${c}`); });
+
+            let idx = 0;
+            cells.forEach(key => {
+                const [r, c] = key.split(',').map(Number);
+                const colObj = this.grid[r][c];
+                const cx = this.boardX + c * this.cellSize + this.cellSize / 2;
+                const cy = this.boardY + r * this.cellSize + this.cellSize / 2;
+
+                this.clearingAnims.push({
+                    x: cx, y: cy,
+                    color: colObj,
+                    scale: 1.15,
+                    alpha: 1,
+                    delay: idx * 0.008
+                });
+
+                this.spawnShards(cx, cy, colObj);
+                this.grid[r][c] = null;
+                idx++;
+            });
+
+            // Проверяем, очищено ли поле полностью (All Clear)
+            const isAllClear = this.grid.every(row => row.every(cell => cell === null));
+
+            // Новая мощная формула очков за линии и серию комбо!
+            const baseLinePts = 100 * totalLines * totalLines;
+            const comboMultiplier = 1 + (this.streak * 0.85);
+            const streakFlatBonus = this.streak * 150;
+            const allClearBonus = isAllClear ? 2500 : 0;
+
+            const clearReward = Math.round(baseLinePts * comboMultiplier) + streakFlatBonus + allClearBonus;
+            pts += clearReward;
+
+            this.sound.clear(totalLines, this.streak);
+            this.shakeTimer = Math.min(14, 4 + totalLines * 3 + Math.min(this.streak, 5));
+
+            // Ударная волна от центра поля
+            this.shockwaves.push({
+                x: this.boardX + this.gridPixelSize / 2,
+                y: this.boardY + this.gridPixelSize / 2,
+                r: 20,
+                maxR: this.gridPixelSize * 0.72,
+                alpha: 0.85,
+                color: this.streak >= 3 ? '#ffd600' : '#ffffff'
+            });
+
+            // Яркая всплывающая похвала с отображением множителя серии комбо
+            const pIdx = Math.min(totalLines - 1 + Math.floor(this.streak / 2), PRAISES.length - 1);
+            const praiseTitle = isAllClear
+                ? 'ЧИСТОЕ ПОЛЕ!'
+                : (this.streak >= 2 ? `🔥 КОМБО x${this.streak}!` : PRAISES[pIdx].text);
+
+            const praiseSub = totalLines >= 2
+                ? `${PRAISES[pIdx].text} (${totalLines} ЛИН.) +${pts}`
+                : `+${pts} ОЧКОВ`;
+
+            this.praises.push({
+                text: praiseTitle,
+                sub: praiseSub,
+                color: this.streak >= 3 ? '#ffd740' : PRAISES[pIdx].color,
+                x: this.width / 2,
+                y: this.boardY + this.gridPixelSize * 0.45,
+                scale: 0.2,
+                alpha: 1,
+                age: 0
+            });
+        } else {
+            // Если линия не закрыта — тратится 1 заряд удержания комбо из 3
+            if (this.comboGraceLeft > 0) {
+                this.comboGraceLeft--;
+                if (this.comboGraceLeft === 0) {
+                    this.streak = 0;
+                }
+            }
+        }
+
+        this.score += pts;
+        if (this.score > this.bestScore) {
+            this.bestScore = this.score;
+            localStorage.setItem('bb_real_best_score', String(this.bestScore));
+        }
+
+        if (this.autoThemeChange && Math.floor(this.score / 1000) > this.lastThemeScoreMilestone) {
+            this.lastThemeScoreMilestone = Math.floor(this.score / 1000);
+            this.nextTheme();
+        }
+
+        if (this.dock.every(p => p === null)) {
+            this.spawnSmartDockPieces();
+        } else {
+            this.checkPlayability();
+        }
+    }
+
+    spawnShards(x, y, colObj) {
+        const count = this.streak >= 3 ? 7 : 5;
+        for (let i = 0; i < count; i++) {
+            const a = Math.random() * Math.PI * 2;
+            const s = 2.2 + Math.random() * 5.5;
+            this.particles.push({
+                x, y,
+                vx: Math.cos(a) * s,
+                vy: Math.sin(a) * s - 1.6,
+                size: 5 + Math.random() * 5.5,
+                color: i % 2 === 0 ? colObj.top : colObj.main,
+                alpha: 1,
+                rot: Math.random() * 3,
+                vRot: (Math.random() - 0.5) * 0.28
+            });
+        }
+    }
+
+    checkPlayability() {
+        let anyFits = false;
+        let left = 0;
+        for (const p of this.dock) {
+            if (p) {
+                left++;
+                p.canFit = this.evaluateShapeOnGrid(this.grid, p.matrix).fitsCount > 0;
+                if (p.canFit) anyFits = true;
+            }
+        }
+        if (left > 0 && !anyFits) {
+            setTimeout(() => {
+                if (this.aiEnabled) {
+                    this.restartGame();
+                } else {
+                    this.sound.gameOver();
+                    this.openModal(true);
+                }
+            }, 450);
+        }
+    }
+
+    /**
+     * 10. МЕНЮ И 50 ТЕМ ОФОРМЛЕНИЯ
+     */
+    initThemeModal() {
+        const gridEl = document.getElementById('theme-grid');
+        THEMES.forEach((t, idx) => {
+            const chip = document.createElement('div');
+            chip.className = 'theme-chip' + (idx === this.themeIdx ? ' selected' : '');
+            chip.style.background = `linear-gradient(135deg, ${t.bgTop} 0%, ${t.boardBg} 100%)`;
+            chip.textContent = t.name;
+            chip.addEventListener('click', () => {
+                this.applyTheme(idx);
+                this.showToast(`Тема: ${t.name}`);
+            });
+            gridEl.appendChild(chip);
+        });
+
+        document.getElementById('btn-modal-ai').addEventListener('click', () => {
+            this.toggleAIBot();
+            document.getElementById('modal-overlay').classList.remove('active');
+        });
+
+        document.getElementById('btn-random-theme').addEventListener('click', () => {
+            const rndIdx = Math.floor(Math.random() * THEMES.length);
+            this.applyTheme(rndIdx);
+            this.showToast(`Случайная: ${THEMES[rndIdx].name}`);
+        });
+
+        const autoBtn = document.getElementById('btn-auto-theme');
+        autoBtn.addEventListener('click', () => {
+            this.autoThemeChange = !this.autoThemeChange;
+            autoBtn.textContent = `Авто-смена фона (1000 очк.): ${this.autoThemeChange ? 'ВКЛ ✨' : 'ВЫКЛ'}`;
+        });
+
+        document.getElementById('btn-restart').addEventListener('click', () => {
+            document.getElementById('modal-overlay').classList.remove('active');
+            this.restartGame();
+        });
+
+        const soundBtn = document.getElementById('btn-sound');
+        soundBtn.addEventListener('click', () => {
+            this.sound.enabled = !this.sound.enabled;
+            soundBtn.textContent = this.sound.enabled ? 'Звук: ВКЛ 🔊' : 'Звук: ВЫКЛ 🔇';
+        });
+
+        const sensBtn = document.getElementById('btn-sensitivity');
+        sensBtn.addEventListener('click', () => {
+            if (this.dragSpeedMult === 1.35) {
+                this.dragSpeedMult = 1.6;
+                sensBtn.textContent = 'Отклик пальца: УЛЬТРА (1.60x)';
+            } else if (this.dragSpeedMult === 1.6) {
+                this.dragSpeedMult = 1.0;
+                sensBtn.textContent = 'Отклик пальца: ОБЫЧНЫЙ (1.0x)';
+            } else {
+                this.dragSpeedMult = 1.35;
+                sensBtn.textContent = 'Отклик пальца: ЛЕГКИЙ (1.35x)';
+            }
+        });
+
+        document.getElementById('btn-reset-best').addEventListener('click', () => {
+            this.bestScore = 0;
+            localStorage.setItem('bb_real_best_score', '0');
+            this.showToast('Рекорд сброшен до 0!');
+        });
+
+        document.getElementById('btn-resume').addEventListener('click', () => {
+            document.getElementById('modal-overlay').classList.remove('active');
+        });
+    }
+
+    showToast(msg) {
+        const toast = document.getElementById('theme-toast');
+        toast.textContent = msg;
+        toast.classList.add('show');
+        clearTimeout(this.toastTimeout);
+        this.toastTimeout = setTimeout(() => toast.classList.remove('show'), 1450);
+    }
+
+    nextTheme() {
+        const nextIdx = (this.themeIdx + 1) % THEMES.length;
+        this.applyTheme(nextIdx);
+        this.showToast(`Фон (${nextIdx + 1}/${THEMES.length}): ${this.theme.name}`);
+    }
+
+    applyTheme(idx) {
+        this.themeIdx = idx;
+        this.theme = THEMES[idx];
+        localStorage.setItem('bb_theme_idx', String(idx));
+        document.body.style.background = this.theme.bgTop;
+        this.sound.pickup();
+
+        const chips = document.querySelectorAll('.theme-chip');
+        chips.forEach((c, i) => c.classList.toggle('selected', i === idx));
+
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                if (this.grid[r][c]) {
+                    this.grid[r][c] = this.theme.shades[(r + c) % this.theme.shades.length];
+                }
+            }
+        }
+        for (const p of this.dock) {
+            if (p) p.colorGrid = this.generateColorMatrix(p.matrix);
+        }
+
+        this.rebuildBoardCache();
+    }
+
+    openModal(isGameOver = false) {
+        document.getElementById('modal-title').textContent = isGameOver ? 'Нет ходов!' : 'Меню и 50 Фонов';
+        document.getElementById('modal-sub').textContent = isGameOver
+            ? `Макс. серия комбо за игру: x${this.maxComboReached}`
+            : 'Выберите любую из 50 тем оформления';
+        document.getElementById('modal-score').textContent = this.score;
+        document.getElementById('btn-resume').style.display = isGameOver ? 'none' : 'block';
+        document.getElementById('modal-overlay').classList.add('active');
+    }
+
+    restartGame() {
+        this.grid = this.createEmptyGrid();
+        this.score = 0;
+        this.displayedScore = 0;
+        this.lastThemeScoreMilestone = 0;
+        this.streak = 0;
+        this.comboGraceLeft = 0;
+        this.maxComboReached = 0;
+        this.particles = [];
+        this.shockwaves = [];
+        this.laserFlashes = [];
+        this.clearingAnims = [];
+        this.praises = [];
+        this.aiCurrentTask = null;
+        this.dragging = null;
+        this.ghost = null;
+        this.spawnSmartDockPieces();
+    }
+
+    /**
+     * 11. ОТРИСОВКА 3D-БЛОКОВ, ИНДИКАТОРА КОМБО И ШАПКИ
+     */
+    drawBevelBlock(x, y, size, colorObj, alpha = 1, glow = 0) {
+        const ctx = this.ctx;
+        ctx.save();
+        ctx.globalAlpha = alpha;
+
+        const b = Math.max(4, Math.round(size * 0.175));
+
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + size, y);
+        ctx.lineTo(x + size - b, y + b);
+        ctx.lineTo(x + b, y + b);
+        ctx.closePath();
+        ctx.fillStyle = colorObj.top;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(x, y);
+        ctx.lineTo(x + b, y + b);
+        ctx.lineTo(x + b, y + size - b);
+        ctx.lineTo(x, y + size);
+        ctx.closePath();
+        ctx.fillStyle = colorObj.left;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(x + size, y);
+        ctx.lineTo(x + size, y + size);
+        ctx.lineTo(x + size - b, y + size - b);
+        ctx.lineTo(x + size - b, y + b);
+        ctx.closePath();
+        ctx.fillStyle = colorObj.right;
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(x, y + size);
+        ctx.lineTo(x + b, y + size - b);
+        ctx.lineTo(x + size - b, y + size - b);
+        ctx.lineTo(x + size, y + size);
+        ctx.closePath();
+        ctx.fillStyle = colorObj.bottom;
+        ctx.fill();
+
+        ctx.fillStyle = colorObj.main;
+        ctx.fillRect(x + b, y + b, size - b * 2, size - b * 2);
+
+        // Легкий глянцевый блик внутри грани
+        ctx.fillStyle = 'rgba(255, 255, 255, 0.12)';
+        ctx.fillRect(x + b + 1, y + b + 1, size - b * 2 - 2, (size - b * 2) * 0.35);
+
+        ctx.strokeStyle = 'rgba(35, 10, 22, 0.35)';
+        ctx.lineWidth = 1;
+        ctx.strokeRect(x + 0.5, y + 0.5, size - 1, size - 1);
+
+        if (glow > 0) {
+            ctx.fillStyle = `rgba(255, 255, 255, ${0.44 * glow})`;
+            ctx.fillRect(x, y, size, size);
+        }
+
+        ctx.restore();
+    }
+
+    drawDockOrDraggedPiece(p) {
+        const rows = p.matrix.length;
+        const cols = p.matrix[0].length;
+        const sz = Math.round(this.cellSize * p.scale);
+        const totalW = cols * sz;
+        const totalH = rows * sz;
+
+        const startX = Math.round(p.x - totalW / 2);
+        const startY = Math.round(p.y - totalH / 2);
+        const alpha = (!p.canFit && !p.isDragging) ? 0.38 : 1;
+
+        const ctx = this.ctx;
+
+        ctx.save();
+        ctx.globalAlpha = alpha * 0.32;
+        ctx.fillStyle = '#240b18';
+        const shX = p.isDragging ? 6 : 3.5;
+        const shY = p.isDragging ? 10 : 4.5;
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                if (p.matrix[r][c] === 1) {
+                    ctx.fillRect(startX + c * sz + shX, startY + r * sz + shY, sz, sz);
+                }
+            }
+        }
+        ctx.restore();
+
+        for (let r = 0; r < rows; r++) {
+            for (let c = 0; c < cols; c++) {
+                if (p.matrix[r][c] === 1) {
+                    this.drawBevelBlock(startX + c * sz, startY + r * sz, sz, p.colorGrid[r][c], alpha);
+                }
+            }
+        }
+    }
+
+    drawHeaderAndComboBar(time) {
+        const ctx = this.ctx;
+        const centerX = this.width / 2;
+        const leftEdge = this.boardX - this.frameThickness;
+
+        // 1. Корона и Рекорд слева
+        const cx = leftEdge + 2;
+        const cy = this.topBarY + 5;
+
+        ctx.save();
+        ctx.fillStyle = 'rgba(30, 10, 22, 0.28)';
+        ctx.beginPath();
+        ctx.moveTo(cx + 6, cy + 29);
+        ctx.lineTo(cx + 1, cy + 12);
+        ctx.lineTo(cx + 13, cy + 18);
+        ctx.lineTo(cx + 20, cy + 5);
+        ctx.lineTo(cx + 27, cy + 18);
+        ctx.lineTo(cx + 39, cy + 12);
+        ctx.lineTo(cx + 34, cy + 29);
+        ctx.closePath();
+        ctx.fill();
+
+        const crownGrad = ctx.createLinearGradient(cx, cy + 4, cx, cy + 28);
+        crownGrad.addColorStop(0, '#2b4c8c');
+        crownGrad.addColorStop(1, '#15264d');
+        ctx.fillStyle = crownGrad;
+        ctx.strokeStyle = '#3b62ab';
+        ctx.lineWidth = 2;
+        ctx.lineJoin = 'round';
+        ctx.beginPath();
+        ctx.moveTo(cx + 6, cy + 27);
+        ctx.lineTo(cx + 2, cy + 11);
+        ctx.lineTo(cx + 13, cy + 17);
+        ctx.lineTo(cx + 20, cy + 4);
+        ctx.lineTo(cx + 27, cy + 17);
+        ctx.lineTo(cx + 38, cy + 11);
+        ctx.lineTo(cx + 34, cy + 27);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+
+        [{ x: cx + 2, y: cy + 10 }, { x: cx + 20, y: cy + 4 }, { x: cx + 38, y: cy + 10 }].forEach(p => {
+            ctx.beginPath();
+            ctx.arc(p.x, p.y, 3.2, 0, Math.PI * 2);
+            ctx.fill();
+            ctx.stroke();
+        });
+
+        ctx.fillStyle = '#4fc3f7';
+        ctx.beginPath();
+        ctx.moveTo(cx + 20, cy + 14);
+        ctx.lineTo(cx + 24, cy + 19);
+        ctx.lineTo(cx + 20, cy + 24);
+        ctx.lineTo(cx + 16, cy + 19);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.font = '900 24px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+        ctx.textAlign = 'left';
+        ctx.textBaseline = 'middle';
+        ctx.fillStyle = 'rgba(45, 15, 30, 0.55)';
+        ctx.fillText(String(this.bestScore), cx + 46, cy + 18.5);
+        ctx.fillStyle = '#ffda24';
+        ctx.fillText(String(this.bestScore), cx + 46, cy + 17);
+        ctx.restore();
+
+        // 2. Иконка смены 50 тем ("Beta")
+        const tb = this.themeBtnRect;
+        ctx.save();
+        ctx.strokeStyle = 'rgba(50, 20, 35, 0.25)';
+        ctx.lineWidth = 3.2;
+        this.roundRect(ctx, tb.x + 3, tb.y + 10, 31, 25, 5);
+        ctx.stroke();
+
+        ctx.strokeStyle = '#ffffff';
+        this.roundRect(ctx, tb.x + 3, tb.y + 8, 31, 25, 5);
+        ctx.stroke();
+
+        ctx.fillStyle = '#ffffff';
+        ctx.beginPath();
+        ctx.arc(tb.x + 11, tb.y + 15, 2.5, 0, Math.PI * 2);
+        ctx.fill();
+
+        ctx.beginPath();
+        ctx.moveTo(tb.x + 6, tb.y + 30);
+        ctx.lineTo(tb.x + 15, tb.y + 20);
+        ctx.lineTo(tb.x + 23, tb.y + 28);
+        ctx.lineTo(tb.x + 28, tb.y + 23);
+        ctx.lineTo(tb.x + 32, tb.y + 30);
+        ctx.closePath();
+        ctx.fill();
+
+        this.roundRect(ctx, tb.x + 17, tb.y - 1, 35, 16, 8);
+        ctx.fillStyle = '#9b6bff';
+        ctx.fill();
+        ctx.font = '800 10px -apple-system, sans-serif';
+        ctx.fillStyle = '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('Beta', tb.x + 34.5, tb.y + 7);
+        ctx.restore();
+
+        // 3. Иконка Шестеренки ("NEW")
+        const gb = this.gearBtnRect;
+        ctx.save();
+        const gx = gb.x + 20;
+        const gy = gb.y + 21;
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 3.6;
+        ctx.lineCap = 'round';
+        ctx.beginPath();
+        ctx.arc(gx, gy, 8.5, 0, Math.PI * 2);
+        ctx.stroke();
+        for (let i = 0; i < 8; i++) {
+            const a = (i * Math.PI) / 4;
+            ctx.beginPath();
+            ctx.moveTo(gx + Math.cos(a) * 9.5, gy + Math.sin(a) * 9.5);
+            ctx.lineTo(gx + Math.cos(a) * 13.5, gy + Math.sin(a) * 13.5);
+            ctx.stroke();
+        }
+
+        this.roundRect(ctx, gb.x + 5, gb.y - 3, 40, 18, 9);
+        ctx.fillStyle = '#ffd53e';
+        ctx.fill();
+        ctx.strokeStyle = '#ffffff';
+        ctx.lineWidth = 1.2;
+        ctx.stroke();
+        ctx.font = '900 10px -apple-system, sans-serif';
+        ctx.fillStyle = '#b03a1a';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText('NEW', gb.x + 25, gb.y + 6);
+        ctx.restore();
+
+        // 4. Кнопка "🤖 AI БОТ" слева от счета
+        const ab = this.aiBtnRect;
+        ctx.save();
+        if (this.aiEnabled) {
+            const pulse = 0.7 + 0.3 * Math.sin(time * 0.01);
+            ctx.shadowColor = 'rgba(0, 230, 118, 0.8)';
+            ctx.shadowBlur = 12 * pulse;
+            this.roundRect(ctx, ab.x, ab.y, ab.w, ab.h, 15);
+            ctx.fillStyle = '#00e676';
+            ctx.fill();
+            ctx.lineWidth = 1.8;
+            ctx.strokeStyle = '#ffffff';
+            ctx.stroke();
+            ctx.shadowBlur = 0;
+            ctx.font = '900 11.5px -apple-system, sans-serif';
+            ctx.fillStyle = '#003d1f';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🤖 AI: ВКЛ', ab.x + ab.w / 2, ab.y + ab.h / 2 + 0.5);
+        } else {
+            this.roundRect(ctx, ab.x, ab.y, ab.w, ab.h, 15);
+            ctx.fillStyle = 'rgba(20, 32, 68, 0.65)';
+            ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+            ctx.stroke();
+            ctx.font = '800 11.5px -apple-system, sans-serif';
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText('🤖 AI БОТ', ab.x + ab.w / 2, ab.y + ab.h / 2 + 0.5);
+        }
+        ctx.restore();
+
+        // 5. Кнопка скорости ИИ справа от счета ("⚡ 1x / 3x / MAX")
+        const sb = this.aiSpeedBtnRect;
+        const speedNames = ['⚡ 1x', '⚡ 3x', '⚡ MAX'];
+        ctx.save();
+        this.roundRect(ctx, sb.x, sb.y, sb.w, sb.h, 15);
+        ctx.fillStyle = this.aiSpeedMode === 2 ? '#ffd600' : 'rgba(20, 32, 68, 0.65)';
+        ctx.fill();
+        ctx.lineWidth = 1.5;
+        ctx.strokeStyle = 'rgba(255, 255, 255, 0.6)';
+        ctx.stroke();
+        ctx.font = '900 11.5px -apple-system, sans-serif';
+        ctx.fillStyle = this.aiSpeedMode === 2 ? '#5c2800' : '#ffffff';
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+        ctx.fillText(speedNames[this.aiSpeedMode], sb.x + sb.w / 2, sb.y + sb.h / 2 + 0.5);
+        ctx.restore();
+
+        // 6. Центральный ромб и текущий счет
+        const dRadius = 34;
+        ctx.save();
+        ctx.fillStyle = 'rgba(40, 15, 30, 0.24)';
+        ctx.beginPath();
+        ctx.moveTo(centerX, this.scoreCenterY - dRadius + 4);
+        ctx.lineTo(centerX + dRadius, this.scoreCenterY + 4);
+        ctx.lineTo(centerX, this.scoreCenterY + dRadius + 4);
+        ctx.lineTo(centerX - dRadius, this.scoreCenterY + 4);
+        ctx.closePath();
+        ctx.fill();
+
+        ctx.fillStyle = this.theme.diamond;
+        ctx.beginPath();
+        ctx.moveTo(centerX, this.scoreCenterY - dRadius);
+        ctx.lineTo(centerX + dRadius, this.scoreCenterY);
+        ctx.lineTo(centerX, this.scoreCenterY + dRadius);
+        ctx.lineTo(centerX - dRadius, this.scoreCenterY);
+        ctx.closePath();
+        ctx.fill();
+
+        const fontSz = Math.min(52, Math.round(this.width * 0.125));
+        ctx.font = `900 ${fontSz}px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif`;
+        ctx.textAlign = 'center';
+        ctx.textBaseline = 'middle';
+
+        ctx.fillStyle = 'rgba(45, 15, 30, 0.35)';
+        ctx.fillText(String(this.displayedScore), centerX, this.scoreCenterY + 4);
+
+        ctx.fillStyle = '#ffffff';
+        ctx.fillText(String(this.displayedScore), centerX, this.scoreCenterY + 1);
+        ctx.restore();
+
+        // 7. ИНДИКАТОР СЕРИИ КОМБО И 3 ЗАРЯДОВ УДЕРЖАНИЯ (Прямо под ромбом счета)
+        if (this.streak >= 1 && this.comboGraceLeft > 0) {
+            const barY = this.scoreCenterY + dRadius + 8;
+            const pillW = 148;
+            const pillH = 22;
+            const pillX = centerX - pillW / 2;
+
+            ctx.save();
+            const grad = ctx.createLinearGradient(pillX, barY, pillX + pillW, barY);
+            grad.addColorStop(0, '#ff6d00');
+            grad.addColorStop(1, '#dd2c00');
+
+            this.roundRect(ctx, pillX, barY, pillW, pillH, 11);
+            ctx.fillStyle = grad;
+            ctx.fill();
+            ctx.lineWidth = 1.5;
+            ctx.strokeStyle = '#ffd600';
+            ctx.stroke();
+
+            ctx.font = '900 11px -apple-system, sans-serif';
+            ctx.fillStyle = '#ffffff';
+            ctx.textAlign = 'left';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(`🔥 COMBO x${this.streak}`, pillX + 10, barY + pillH / 2 + 0.5);
+
+            // 3 энергетических деления (показывают, сколько ходов осталось до сброса комбо)
+            for (let i = 0; i < 3; i++) {
+                const pipX = pillX + pillW - 42 + i * 12;
+                const pipY = barY + 6;
+                this.roundRect(ctx, pipX, pipY, 9, 10, 3);
+                ctx.fillStyle = i < this.comboGraceLeft ? '#ffff00' : 'rgba(0, 0, 0, 0.35)';
+                ctx.fill();
+            }
+            ctx.restore();
+        }
+    }
+
+    roundRect(ctx, x, y, w, h, r) {
+        ctx.beginPath();
+        ctx.moveTo(x + r, y);
+        ctx.arcTo(x + w, y, x + w, y + h, r);
+        ctx.arcTo(x + w, y + h, x, y + h, r);
+        ctx.arcTo(x, y + h, x, y, r);
+        ctx.arcTo(x, y, x + w, y, r);
+        ctx.closePath();
+    }
+
+    /**
+     * 12. ГЛАВНЫЙ ЦИКЛ ОТРИСОВКИ
+     */
+    render(time) {
+        this.syncLayout(false);
+        this.updateAIAutopilot();
+
+        const ctx = this.ctx;
+
+        // Градиентный фон выбранной темы
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, this.height);
+        bgGrad.addColorStop(0, this.theme.bgTop);
+        bgGrad.addColorStop(1, this.theme.bgBottom);
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, this.width, this.height);
+
+        // Фоновые атмосферные частицы
+        ctx.save();
+        for (const bp of this.bgParticles) {
+            bp.y += bp.vy;
+            bp.x += bp.vx;
+            if (bp.y < -10) { bp.y = this.height + 10; bp.x = Math.random() * this.width; }
+            if (bp.x < -10) bp.x = this.width + 10;
+            if (bp.x > this.width + 10) bp.x = -10;
+
+            const tw = bp.alpha * (0.6 + 0.4 * Math.sin(time * 0.003 + bp.phase));
+            ctx.fillStyle = `rgba(255, 255, 255, ${tw})`;
+            ctx.beginPath();
+            ctx.arc(bp.x, bp.y, bp.r, 0, Math.PI * 2);
+            ctx.fill();
+        }
+        ctx.restore();
+
+        if (this.displayedScore < this.score) {
+            const diff = this.score - this.displayedScore;
+            this.displayedScore += Math.max(1, Math.ceil(diff * 0.28));
+        } else if (this.score === 0) {
+            this.displayedScore = 0;
+        }
+
+        this.drawHeaderAndComboBar(time);
+
+        ctx.save();
+        if (this.shakeTimer > 0) {
+            this.shakeTimer--;
+            ctx.translate((Math.random() - 0.5) * 5.5, (Math.random() - 0.5) * 5.5);
+        }
+
+        // Отрисовка кэшированного поля с 36 LED-огоньками
+        ctx.drawImage(
+            this.boardCache,
+            this.boardX - this.boardCacheOffset,
+            this.boardY - this.boardCacheOffset,
+            this.boardCacheW,
+            this.boardCacheH
+        );
+
+        const glowWave = 0.5 + 0.5 * Math.sin(time * 0.014);
+
+        // Тень от установленных на поле блоков
+        ctx.save();
+        ctx.fillStyle = 'rgba(30, 10, 20, 0.28)';
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                if (this.grid[r][c]) {
+                    const bx = this.boardX + c * this.cellSize;
+                    const by = this.boardY + r * this.cellSize;
+                    ctx.fillRect(bx + 2, by + 3.5, this.cellSize, this.cellSize);
+                }
+            }
+        }
+        ctx.restore();
+
+        // Установленные блоки на поле
+        for (let r = 0; r < 8; r++) {
+            for (let c = 0; c < 8; c++) {
+                const colObj = this.grid[r][c];
+                if (colObj) {
+                    const bx = this.boardX + c * this.cellSize;
+                    const by = this.boardY + r * this.cellSize;
+                    const highlight = this.ghost && (this.ghost.rows.includes(r) || this.ghost.cols.includes(c));
+                    this.drawBevelBlock(bx, by, this.cellSize, colObj, 1, highlight ? glowWave : 0);
+                }
+            }
+        }
+
+        // Полупрозрачная тень (Ghost)
+        if (this.ghost && this.dragging) {
+            const { r: r0, c: c0 } = this.ghost;
+            const m = this.dragging.matrix;
+            for (let r = 0; r < m.length; r++) {
+                for (let c = 0; c < m[r].length; c++) {
+                    if (m[r][c] === 1) {
+                        const gx = this.boardX + (c0 + c) * this.cellSize;
+                        const gy = this.boardY + (r0 + r) * this.cellSize;
+                        this.drawBevelBlock(gx, gy, this.cellSize, this.dragging.colorGrid[r][c], 0.52, 0.25);
+                    }
+                }
+            }
+        }
+
+        // Лазерные вспышки вдоль закрытых линий
+        for (let i = this.laserFlashes.length - 1; i >= 0; i--) {
+            const lf = this.laserFlashes[i];
+            lf.alpha -= 0.08;
+            if (lf.alpha <= 0) {
+                this.laserFlashes.splice(i, 1);
+                continue;
+            }
+            ctx.save();
+            ctx.globalAlpha = lf.alpha;
+            ctx.fillStyle = '#ffffff';
+            ctx.fillRect(lf.x, lf.y, lf.w, lf.h);
+            ctx.restore();
+        }
+
+        // Анимация взрывающихся клеток
+        for (let i = this.clearingAnims.length - 1; i >= 0; i--) {
+            const ca = this.clearingAnims[i];
+            if (ca.delay > 0) {
+                ca.delay -= 0.016;
+            } else {
+                ca.scale -= 0.095;
+                ca.alpha -= 0.095;
+            }
+            if (ca.alpha <= 0 || ca.scale <= 0) {
+                this.clearingAnims.splice(i, 1);
+                continue;
+            }
+            const sz = this.cellSize * ca.scale;
+            this.drawBevelBlock(ca.x - sz / 2, ca.y - sz / 2, sz, ca.color, ca.alpha, 0.85);
+        }
+
+        // Ударные волны при комбо
+        for (let i = this.shockwaves.length - 1; i >= 0; i--) {
+            const sw = this.shockwaves[i];
+            sw.r += (sw.maxR - sw.r) * 0.16;
+            sw.alpha -= 0.045;
+            if (sw.alpha <= 0) {
+                this.shockwaves.splice(i, 1);
+                continue;
+            }
+            ctx.save();
+            ctx.globalAlpha = sw.alpha;
+            ctx.strokeStyle = sw.color;
+            ctx.lineWidth = 3.5;
+            ctx.beginPath();
+            ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
+            ctx.stroke();
+            ctx.restore();
+        }
+
+        // Фигуры в нижнем доке
+        for (const p of this.dock) {
+            if (!p || p.isDragging) continue;
+            this.drawDockOrDraggedPiece(p);
+        }
+
+        // Перетаскиваемая фигура поверх всего
+        if (this.dragging) {
+            this.drawDockOrDraggedPiece(this.dragging);
+        }
+
+        // Осколки блоков
+        for (let i = this.particles.length - 1; i >= 0; i--) {
+            const pt = this.particles[i];
+            pt.x += pt.vx;
+            pt.y += pt.vy;
+            pt.vy += 0.25;
+            pt.rot += pt.vRot;
+            pt.alpha -= 0.03;
+            if (pt.alpha <= 0) {
+                this.particles.splice(i, 1);
+                continue;
+            }
+            ctx.save();
+            ctx.globalAlpha = pt.alpha;
+            ctx.translate(pt.x, pt.y);
+            ctx.rotate(pt.rot);
+            ctx.fillStyle = pt.color;
+            ctx.fillRect(-pt.size / 2, -pt.size / 2, pt.size, pt.size);
+            ctx.restore();
+        }
+
+        // Всплывающие Похвалы и Награды Серии Комбо
+        for (let i = this.praises.length - 1; i >= 0; i--) {
+            const pr = this.praises[i];
+            pr.age += 0.022;
+            pr.scale = pr.age < 0.22 ? (0.2 + (pr.age / 0.22) * 0.98) : (1.18 - (pr.age - 0.22) * 0.16);
+            if (pr.age >= 0.22) pr.y -= 1.15;
+            if (pr.age > 0.68) pr.alpha = Math.max(0, 1 - (pr.age - 0.68) / 0.32);
+            if (pr.alpha <= 0) {
+                this.praises.splice(i, 1);
+                continue;
+            }
+            ctx.save();
+            ctx.globalAlpha = pr.alpha;
+            ctx.translate(pr.x, pr.y);
+            ctx.scale(pr.scale, pr.scale);
+            ctx.font = '900 32px -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif';
+            ctx.textAlign = 'center';
+            ctx.lineWidth = 6;
+            ctx.strokeStyle = 'rgba(35, 8, 22, 0.9)';
+            ctx.strokeText(pr.text, 0, 0);
+            ctx.fillStyle = pr.color;
+            ctx.fillText(pr.text, 0, 0);
+
+            ctx.font = '800 17px -apple-system, sans-serif';
+            ctx.lineWidth = 4.5;
+            ctx.strokeText(pr.sub, 0, 27);
+            ctx.fillStyle = '#ffffff';
+            ctx.fillText(pr.sub, 0, 27);
+            ctx.restore();
+        }
+
+        ctx.restore();
+    }
+
+    startLoop() {
+        const frame = (t) => {
+            this.render(t);
+            requestAnimationFrame(frame);
+        };
+        requestAnimationFrame(frame);
+    }
+}
+
+window.addEventListener('DOMContentLoaded', () => {
+    new BlockBlastGame();
+});
+</script>
+</body>
+</html>
